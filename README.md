@@ -379,14 +379,43 @@ Custom guardrails can be added by implementing the `Guardrail` interface.
 
 ## Production Deployment
 
-### System Requirements
+### AWS Deployment (Recommended)
+
+**Deploy to AWS with minimal cost (~$5-7/month)**
+
+Flash Gateway can be deployed to AWS using App Runner and RDS PostgreSQL with minimal setup:
+
+```bash
+# 1. Create RDS database (free tier eligible in ap-south-1)
+./scripts/setup-rds.sh
+
+# 2. Run database migrations
+DATABASE_URL="postgres://..." ./scripts/run-migrations-rds.sh
+
+# 3. Deploy to App Runner (builds for linux/amd64, works on M1 Macs)
+./scripts/deploy-to-apprunner.sh
+```
+
+**Features:**
+- ✅ Fully managed infrastructure (zero server maintenance)
+- ✅ Automatic HTTPS and SSL certificates
+- ✅ Auto-scaling (1-2 instances)
+- ✅ Free tier eligible for 12 months (RDS)
+- ✅ ~$5-7/month for low traffic (<100 req/day)
+- ✅ Cross-platform build support (M1/M2 Macs)
+
+**📖 Complete AWS deployment guide**: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+### Self-Hosted Deployment
+
+#### System Requirements
 
 - **CPU**: 2+ cores recommended
 - **Memory**: 512MB minimum, 2GB+ recommended
 - **Storage**: 10GB+ for logs (with log rotation)
 - **Network**: Reliable internet connection for AI provider APIs
 
-### Production Checklist
+#### Production Checklist
 
 - [ ] Set strong PostgreSQL password
 - [ ] Configure log rotation

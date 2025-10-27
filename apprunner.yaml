@@ -1,0 +1,29 @@
+# AWS App Runner Configuration
+# This file defines the App Runner service configuration for Flash Gateway
+#
+# Usage:
+#   aws apprunner create-service --cli-input-json file://apprunner.yaml
+#
+# Note: You need to replace placeholders (ACCOUNT_ID, REGION, etc.) before deploying
+
+version: 1.0
+runtime: python3  # Not used for container-based services, but required field
+
+build:
+  commands:
+    pre-build:
+      - echo "Using pre-built Docker image from ECR"
+
+run:
+  runtime-version: 3.8  # Not used for container-based services
+  command: "./gateway -config configs/providers.production.yaml"
+  network:
+    port: 8080
+    env:
+      - name: PORT
+        value: "8080"
+      - name: CONFIG_FILE
+        value: "configs/providers.production.yaml"
+  # Environment variables to be set via AWS Console or CLI:
+  # - DATABASE_URL (RDS connection string with SSL)
+  # - OPENAI_API_KEY (if using OpenAI moderation guardrails)

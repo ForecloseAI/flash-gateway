@@ -39,6 +39,23 @@ func BuildExecutorFromConfig(config *client.Guardrail) (*Executor, error) {
 func loadLayerGuardrails(layer client.GuardrailLayerConfig, layerName string) []Guardrail {
 	var guardrails []Guardrail
 
+	// Check content moderation
+	if layer.ContentModeration.Enabled {
+		// Use registry to create guardrail
+		if factory, exists := registry["content_moderation"]; exists {
+			if guardrail, err := factory(
+				fmt.Sprintf("%s_content_moderation", layerName),
+				1, // Priority 1
+				layer.ContentModeration.Config,
+			); err == nil {
+				guardrails = append(guardrails, guardrail)
+				log.Printf("Loaded content moderation guardrail for %s layer", layerName)
+			} else {
+				log.Printf("Failed to create content moderation guardrail: %v", err)
+			}
+		}
+	}
+
 	// Check topic adherence
 	if layer.TopicAdherence.Enabled {
 		guardrail := NewTopicAdherenceGuardrail(
@@ -51,7 +68,6 @@ func loadLayerGuardrails(layer client.GuardrailLayerConfig, layerName string) []
 	}
 
 	// Future: Add other guardrail types here
-	// if layer.ContentModeration.Enabled { ... }
 	// if layer.PromptInjection.Enabled { ... }
 	// if layer.PIIFilter.Enabled { ... }
 

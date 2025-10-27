@@ -145,6 +145,15 @@ func ExtractGuardrailID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 
+		// Skip guardrail ID extraction for specific endpoints
+		skipPaths := []string{"/health", "/status", "/metrics", "/v1/guardrails/supported"}
+		for _, skipPath := range skipPaths {
+			if path == skipPath {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+
 		// Check if path starts with /grd_
 		if !strings.HasPrefix(path, "/grd_") {
 			http.Error(w, "Missing guardrail ID in URL path", http.StatusBadRequest)

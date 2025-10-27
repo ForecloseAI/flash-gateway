@@ -133,8 +133,7 @@ func (c *CaptureMiddleware) Capture(next http.Handler) http.Handler {
 		// Capture response body
 		if captureWriter.body.Len() > 0 {
 			responseBody := captureWriter.body.String()
-			log.Printf("[LOG] Response body 1: %v", responseBody)
-			
+
 			// Check if response is gzipped and decompress for logging
 			contentEncoding := captureWriter.Header().Get("Content-Encoding")
 			if strings.Contains(strings.ToLower(contentEncoding), "gzip") {

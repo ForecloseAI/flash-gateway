@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/NamanArora/flash-gateway/internal/client"
 	"github.com/NamanArora/flash-gateway/internal/guardrails"
 	"github.com/NamanArora/flash-gateway/internal/providers"
 	"github.com/google/uuid"
@@ -18,10 +19,11 @@ import (
 
 // ProxyHandler handles HTTP requests and proxies them to the appropriate provider
 type ProxyHandler struct {
-	providers        map[string]providers.Provider
-	routes          map[string]string // endpoint -> provider mapping
+	providers         map[string]providers.Provider
+	routes            map[string]string // endpoint -> provider mapping
 	guardrailExecutor *guardrails.Executor
-	responseBuilder  *GuardrailResponseBuilder
+	responseBuilder   *GuardrailResponseBuilder
+	backendClient     *client.BackendClient
 }
 
 // NewProxyHandler creates a new proxy handler
@@ -30,6 +32,7 @@ func NewProxyHandler() *ProxyHandler {
 		providers:       make(map[string]providers.Provider),
 		routes:          make(map[string]string),
 		responseBuilder: NewGuardrailResponseBuilder(),
+		backendClient:   client.NewBackendClient(),
 	}
 }
 
@@ -72,7 +75,7 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// Get request ID from context (set by capture middleware)
 	requestID := h.getRequestIDFromContext(r.Context())
-	
+
 	// Extract request body for guardrails (if applicable)
 	var requestBody string
 	if r.Body != nil && (r.Method == "POST" || r.Method == "PUT" || r.Method == "PATCH") {
@@ -83,14 +86,22 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		requestBody = string(bodyBytes)
-		
+
 		// Replace the body so it can be read again by the provider
 		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
 	}
 
+	// Load dynamic guardrails from backend based on guardrail ID
+	dynamicExecutor, err := h.loadDynamicGuardrails(r.Context())
+	if err != nil {
+		log.Printf("Failed to load dynamic guardrails: %v", err)
+		http.Error(w, fmt.Sprintf("Failed to load guardrails: %v", err), http.StatusInternalServerError)
+		return
+	}
+
 	// Run input guardrails if enabled and executor is available
-	if h.guardrailExecutor != nil && len(requestBody) > 0 {
-		result, err := h.guardrailExecutor.ExecuteInput(r.Context(), requestID, requestBody)
+	if dynamicExecutor != nil && len(requestBody) > 0 {
+		result, err := dynamicExecutor.ExecuteInput(r.Context(), requestID, requestBody)
 		if err != nil {
 			log.Printf("Input guardrails execution error: %v", err)
 			h.returnGuardrailError(w, "input_guardrails_error", "Failed to execute input guardrails", "", http.StatusInternalServerError)
@@ -174,8 +185,8 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Run output guardrails if enabled and executor is available (now on decompressed data)
-	if h.guardrailExecutor != nil && len(responseBody) > 0 {
-		result, err := h.guardrailExecutor.ExecuteOutput(r.Context(), requestID, string(responseBody))
+	if dynamicExecutor != nil && len(responseBody) > 0 {
+		result, err := dynamicExecutor.ExecuteOutput(r.Context(), requestID, string(responseBody))
 		if err != nil {
 			log.Printf("Output guardrails execution error: %v", err)
 			h.returnGuardrailError(w, "output_guardrails_error", "Failed to execute output guardrails", "", http.StatusInternalServerError)
@@ -194,8 +205,8 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			
 			// Re-run guardrails with response data for metrics collection
-			_, metricsErr := h.guardrailExecutor.ExecuteOutputWithResponses(
-				r.Context(), requestID, string(responseBody), 
+			_, metricsErr := dynamicExecutor.ExecuteOutputWithResponses(
+				r.Context(), requestID, string(responseBody),
 				originalResponseBody, overrideResponse)
 			if metricsErr != nil {
 				log.Printf("Error executing guardrails with response data: %v", metricsErr)
@@ -315,10 +326,33 @@ func (h *ProxyHandler) getRequestIDFromContext(ctx context.Context) uuid.UUID {
 	if requestID, ok := ctx.Value("request_id").(uuid.UUID); ok {
 		return requestID
 	}
-	
+
 	// If not found, generate a new one
 	// This shouldn't normally happen if capture middleware is working
 	return uuid.New()
+}
+
+// loadDynamicGuardrails fetches and builds guardrail executor from backend
+func (h *ProxyHandler) loadDynamicGuardrails(ctx context.Context) (*guardrails.Executor, error) {
+	// Extract guardrail ID from context
+	guardrailID, ok := ctx.Value("guardrail_id").(string)
+	if !ok || guardrailID == "" {
+		return nil, fmt.Errorf("guardrail ID not found in context")
+	}
+
+	// Fetch guardrail configuration from backend
+	config, err := h.backendClient.FetchGuardrailConfig(guardrailID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch guardrail config: %w", err)
+	}
+
+	// Build executor from configuration
+	executor, err := guardrails.BuildExecutorFromConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build executor: %w", err)
+	}
+
+	return executor, nil
 }
 
 // returnGuardrailError returns a standardized error response for guardrail violations

@@ -136,7 +136,10 @@ func (p *PostgreSQLStorage) SaveRequestLogsBatch(ctx context.Context, logs []*Re
 			log.CreatedAt,
 			log.UpdatedAt,
 		)
-		t("[LOG] Response body: %v", *log.ResponseBody)
+		// Debug log - check for nil before dereferencing
+		if log.ResponseBody != nil {
+			t("[LOG] Response body: %v", *log.ResponseBody)
+		}
 	}
 
 	

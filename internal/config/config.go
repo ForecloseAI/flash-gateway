@@ -149,6 +149,15 @@ func LoadConfig(configPath string) (*Config, error) {
 		}
 	}
 
+	// Override port with environment variable if set (required for App Runner)
+	if port := os.Getenv("PORT"); port != "" {
+		// If PORT doesn't start with ":", prepend it
+		if port[0] != ':' {
+			port = ":" + port
+		}
+		config.Server.Port = port
+	}
+
 	return config, nil
 }
 

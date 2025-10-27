@@ -1,8 +1,11 @@
 package middleware
 
 import (
+	"context"
 	"log"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -132,4 +135,52 @@ type responseWriter struct {
 func (rw *responseWriter) WriteHeader(code int) {
 	rw.statusCode = code
 	rw.ResponseWriter.WriteHeader(code)
+}
+
+// guardrailIDPattern validates guardrail ID format (grd_xxxxxxxx)
+var guardrailIDPattern = regexp.MustCompile(`^/grd_[a-zA-Z0-9]{8}/`)
+
+// ExtractGuardrailID extracts guardrail ID from URL path and stores in context
+func ExtractGuardrailID(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+
+		// Check if path starts with /grd_
+		if !strings.HasPrefix(path, "/grd_") {
+			http.Error(w, "Missing guardrail ID in URL path", http.StatusBadRequest)
+			return
+		}
+
+		// Validate and extract guardrail ID
+		matches := guardrailIDPattern.FindStringSubmatch(path)
+		if len(matches) == 0 {
+			http.Error(w, "Invalid guardrail ID format", http.StatusBadRequest)
+			return
+		}
+
+		// Extract guardrail ID (strip leading and trailing slashes)
+		guardrailIDWithSlashes := matches[0]
+		guardrailID := strings.Trim(guardrailIDWithSlashes, "/")
+
+		// Strip guardrail ID from path
+		newPath := strings.TrimPrefix(path, guardrailIDWithSlashes)
+		if newPath == "" {
+			newPath = "/"
+		}
+		// Ensure path starts with /
+		if !strings.HasPrefix(newPath, "/") {
+			newPath = "/" + newPath
+		}
+
+		// Update request URL path
+		r.URL.Path = newPath
+
+		// Store guardrail ID in context
+		ctx := context.WithValue(r.Context(), "guardrail_id", guardrailID)
+		r = r.WithContext(ctx)
+
+		log.Printf("Extracted guardrail ID: %s, new path: %s", guardrailID, newPath)
+
+		next.ServeHTTP(w, r)
+	})
 }

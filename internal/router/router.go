@@ -80,20 +80,21 @@ func (r *Router) Handler() http.Handler {
 	// Build middleware chain - order matters!
 	// First middleware listed runs first (outermost layer)
 	middlewares := []func(http.Handler) http.Handler{
-		middleware.Recovery,    // 1. Catches panics (outermost)
-		middleware.Logger,      // 2. Logs requests
-		middleware.CORS,     // 3. CORS headers (disabled)
-		middleware.ContentType, // 3. Sets content type
+		middleware.Recovery,           // 1. Catches panics (outermost)
+		middleware.Logger,             // 2. Logs requests
+		middleware.CORS,               // 3. CORS headers (disabled)
+		middleware.ContentType,        // 4. Sets content type
+		middleware.ExtractGuardrailID, // 5. Extracts guardrail ID from URL
 	}
 
 	// Add capture middleware if logging is enabled
 	// This runs last (innermost) to capture final request/response data
 	if r.capture != nil {
-		middlewares = append(middlewares, r.capture.Capture) // 4. Captures data
+		middlewares = append(middlewares, r.capture.Capture) // 6. Captures data
 	}
 
 	// Apply middleware chain using the simplified approach
-	// This wraps: Recovery(Logger(ContentType(Capture(mux))))
+	// This wraps: Recovery(Logger(CORS(ContentType(ExtractGuardrailID(Capture(mux))))))
 	return middleware.ApplyChain(mux, middlewares...)
 }
 

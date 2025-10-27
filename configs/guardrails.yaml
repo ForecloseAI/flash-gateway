@@ -1,0 +1,50 @@
+guardrails:
+  - type: content_moderation
+    name: Content Moderation
+    description: Detects and blocks harmful content using OpenAI's moderation API
+    icon: Shield
+    configurable_parameters:
+      - name: block_on_flag
+        type: boolean
+        description: Block requests when content is flagged
+        default: true
+      - name: categories
+        type: array
+        description: Specific categories to check (leave empty for all categories)
+        default: []
+        options:
+          - hate
+          - hate/threatening
+          - harassment
+          - harassment/threatening
+          - self-harm
+          - self-harm/intent
+          - self-harm/instructions
+          - sexual
+          - sexual/minors
+          - violence
+          - violence/graphic
+
+  - type: topic_adherence
+    name: Topic Adherence
+    description: Ensures content stays within allowed topics using keyword matching
+    icon: Target
+    configurable_parameters:
+      - name: topics
+        type: array
+        description: List of allowed topic keywords (case-insensitive)
+        default: []
+
+  - type: prompt_injection
+    name: Prompt Injection
+    description: Detects and blocks prompt injection attempts (coming soon)
+    icon: ShieldAlert
+    configurable_parameters: []
+    status: placeholder
+
+  - type: pii_filter
+    name: PII Filter
+    description: Filters personally identifiable information (coming soon)
+    icon: Lock
+    configurable_parameters: []
+    status: placeholder

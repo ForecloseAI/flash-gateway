@@ -77,6 +77,9 @@ func (r *Router) Handler() http.Handler {
 		mux.HandleFunc("/metrics", r.metricsHandler)
 	}
 
+	// Add guardrails metadata endpoint with service auth
+	mux.Handle("/v1/guardrails/supported", middleware.ServiceAuth(http.HandlerFunc(handlers.GetSupportedGuardrailsHandler)))
+
 	// Build middleware chain - order matters!
 	// First middleware listed runs first (outermost layer)
 	middlewares := []func(http.Handler) http.Handler{

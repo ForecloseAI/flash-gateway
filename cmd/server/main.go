@@ -16,6 +16,7 @@ import (
 	"github.com/NamanArora/flash-gateway/internal/guardrails"
 	"github.com/NamanArora/flash-gateway/internal/guardrails/examples"
 	"github.com/NamanArora/flash-gateway/internal/guardrails/openai"
+	"github.com/NamanArora/flash-gateway/internal/handlers"
 	"github.com/NamanArora/flash-gateway/internal/router"
 	"github.com/NamanArora/flash-gateway/internal/storage"
 )
@@ -31,6 +32,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to load config file (%v)", err)
 	}
+
+	// Load guardrails metadata
+	if err := handlers.LoadGuardrailsMetadata("configs/guardrails.yaml"); err != nil {
+		log.Fatalf("Failed to load guardrails metadata: %v", err)
+	}
+	log.Println("✅ Guardrails metadata loaded successfully")
 
 	// Initialize storage backend
 	var storageBackend storage.StorageBackend

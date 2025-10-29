@@ -13,6 +13,13 @@ import (
 	"github.com/NamanArora/flash-gateway/internal/guardrails"
 )
 
+func init() {
+	// Register content moderation guardrail factory
+	guardrails.Register("content_moderation", func(name string, priority int, config map[string]interface{}) (guardrails.Guardrail, error) {
+		return NewModerationGuardrail(name, priority, config), nil
+	})
+}
+
 // ModerationGuardrail implements content moderation using OpenAI's moderation API
 type ModerationGuardrail struct {
 	name        string

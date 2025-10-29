@@ -15,13 +15,8 @@ type GuardrailTypeConfig struct {
 	Config  map[string]interface{} `json:"config"`
 }
 
-// GuardrailLayerConfig holds all guardrail types for a layer
-type GuardrailLayerConfig struct {
-	ContentModeration GuardrailTypeConfig `json:"content_moderation"`
-	TopicAdherence    GuardrailTypeConfig `json:"topic_adherence"`
-	PromptInjection   GuardrailTypeConfig `json:"prompt_injection"`
-	PIIFilter         GuardrailTypeConfig `json:"pii_filter"`
-}
+// GuardrailLayerConfig is now a dynamic map supporting any guardrail type
+type GuardrailLayerConfig map[string]GuardrailTypeConfig
 
 // GuardrailConfiguration holds input and output layer configurations
 type GuardrailConfiguration struct {

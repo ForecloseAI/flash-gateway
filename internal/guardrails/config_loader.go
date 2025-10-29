@@ -39,37 +39,31 @@ func BuildExecutorFromConfig(config *client.Guardrail) (*Executor, error) {
 func loadLayerGuardrails(layer client.GuardrailLayerConfig, layerName string) []Guardrail {
 	var guardrails []Guardrail
 
-	// Check content moderation
-	if layer.ContentModeration.Enabled {
-		// Use registry to create guardrail
-		if factory, exists := registry["content_moderation"]; exists {
-			if guardrail, err := factory(
-				fmt.Sprintf("%s_content_moderation", layerName),
-				1, // Priority 1
-				layer.ContentModeration.Config,
-			); err == nil {
-				guardrails = append(guardrails, guardrail)
-				log.Printf("Loaded content moderation guardrail for %s layer", layerName)
-			} else {
-				log.Printf("Failed to create content moderation guardrail: %v", err)
+	// Iterate over all guardrail types in the layer (dynamic discovery)
+	for guardrailType, typeConfig := range layer {
+		// Skip if disabled
+		if !typeConfig.Enabled {
+			continue
+		}
+
+		// Look up factory in registry
+		if factory, exists := registry[guardrailType]; exists {
+			guardrail, err := factory(
+				fmt.Sprintf("%s_%s", layerName, guardrailType),
+				1, // Default priority (can be made configurable later)
+				typeConfig.Config,
+			)
+			if err != nil {
+				log.Printf("Failed to create %s guardrail: %v", guardrailType, err)
+				continue
 			}
+
+			guardrails = append(guardrails, guardrail)
+			log.Printf("Loaded %s guardrail for %s layer", guardrailType, layerName)
+		} else {
+			log.Printf("Warning: Unknown guardrail type '%s' (not registered in factory)", guardrailType)
 		}
 	}
-
-	// Check topic adherence
-	if layer.TopicAdherence.Enabled {
-		guardrail := NewTopicAdherenceGuardrail(
-			fmt.Sprintf("%s_topic_adherence", layerName),
-			1, // Priority 1 for all guardrails
-			layer.TopicAdherence.Config,
-		)
-		guardrails = append(guardrails, guardrail)
-		log.Printf("Loaded topic adherence guardrail for %s layer", layerName)
-	}
-
-	// Future: Add other guardrail types here
-	// if layer.PromptInjection.Enabled { ... }
-	// if layer.PIIFilter.Enabled { ... }
 
 	return guardrails
 }

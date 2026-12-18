@@ -35,3 +35,22 @@ func ServiceAuth(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// InternalRoutes requires the service key (see ServiceAuth) for the given internal paths and lets every other
+// request through unchanged.
+func InternalRoutes(paths ...string) func(http.Handler) http.Handler {
+	internal := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		internal[p] = true
+	}
+	return func(next http.Handler) http.Handler {
+		guarded := ServiceAuth(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if internal[r.URL.Path] {
+				guarded.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}

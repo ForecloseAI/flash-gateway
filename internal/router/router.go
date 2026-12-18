@@ -72,9 +72,11 @@ func (r *Router) Handler() http.Handler {
 	mux.HandleFunc("/health", r.healthCheckHandler)
 	mux.HandleFunc("/status", r.statusHandler)
 
-	// Add metrics endpoint if logging is enabled
+	// Add metrics endpoint if logging is enabled. It exposes internal pipeline state, so it needs the service key.
+	// The check sits on the route itself, so it applies to every request path that is routed here (including
+	// /grd_<id>/metrics, which ExtractGuardrailID rewrites to /metrics before routing).
 	if r.logWriter != nil {
-		mux.HandleFunc("/metrics", r.metricsHandler)
+		mux.Handle("/metrics", middleware.ServiceAuth(http.HandlerFunc(r.metricsHandler)))
 	}
 
 	// Add guardrails metadata endpoint with service auth
